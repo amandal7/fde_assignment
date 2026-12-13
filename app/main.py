@@ -23,15 +23,26 @@ def health():
 @app.get("/", response_class=HTMLResponse)
 def control_tower(
     request: Request,
-    region_id: int | None = Query(default=None),
+    # region_id: int | None = Query(default=None),
+    region_id: str | None = Query(default=None),
     city: str | None = Query(default=None),
     q: str = Query(default=""),
 ):
+    parsed_region_id = int(region_id) if (region_id and region_id.isdigit()) else None
+
+    # regions = get_regions()
+    # summary = get_q1_summary(region_id=region_id)
+    # region_rows = get_region_breakdown()
+    # worst_outlets = get_worst_outlets(region_id=region_id, limit=10)
+    # cold_returns = get_cold_chain_and_returns(region_id=region_id)
+    # prices = get_price_comparison(city=city or None, limit=12)
+    # ask_result = answer_question(q) if q.strip() else None
+
     regions = get_regions()
-    summary = get_q1_summary(region_id=region_id)
+    summary = get_q1_summary(region_id=parsed_region_id)
     region_rows = get_region_breakdown()
-    worst_outlets = get_worst_outlets(region_id=region_id, limit=10)
-    cold_returns = get_cold_chain_and_returns(region_id=region_id)
+    worst_outlets = get_worst_outlets(region_id=parsed_region_id, limit=10)
+    cold_returns = get_cold_chain_and_returns(region_id=parsed_region_id)
     prices = get_price_comparison(city=city or None, limit=12)
     ask_result = answer_question(q) if q.strip() else None
 
@@ -40,7 +51,7 @@ def control_tower(
         name="index.html",
         context={
             "regions": regions,
-            "selected_region": region_id,
+            "selected_region": parsed_region_id,
             "selected_city": city or "",
             "summary": summary,
             "region_rows": region_rows,
