@@ -16,11 +16,25 @@ CITY_LABELS = {
 
 def get_site_dir() -> Path:
     env_dir = os.getenv("BAZAARPULSE_DIR")
-    if env_dir:
+    if env_dir and Path(env_dir).exists():
         return Path(env_dir)
-    if Path("bazaarpulse_site").exists():
-        return Path("bazaarpulse_site")
-    return Path(DEFAULT_SITE_DIR)
+
+    candidates = [
+        Path("bazaarpulse_site"),
+        Path("../bazaarpulse_site"),
+        Path("../FDE_Assignment_Pack_Kestrel_v1.1/bazaarpulse_site"),
+        Path.home() / "Downloads/FDE_Assignment_Pack_Kestrel_v1.1/bazaarpulse_site",
+    ]
+    for p in candidates:
+        if p.exists():
+            return p
+
+    for pattern in ("*/bazaarpulse_site", "*/*/bazaarpulse_site", "*/*/*/bazaarpulse_site"):
+        for found in Path("..").glob(pattern):
+            if found.is_dir():
+                return found
+
+    return Path("bazaarpulse_site")
 
 def _normalize_tokens(text: str) -> set[str]:
     cleaned = re.sub(r"\b(combo|pack|of|new|offer|fresh|classic|premium|family|best|before|6m|12m)\b", " ", text.lower())
