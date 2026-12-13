@@ -122,12 +122,27 @@ def get_price_comparison(city: str | None = None, limit: int = 12) -> dict:
 
     matched.sort(key=lambda x: x["gap_pct"], reverse=True)
     cities = sorted({x["city"] for x in listings})
+
+
+    if city:
+        display_rows = matched[:limit]
+    else:
+        # Show top 3 price gaps per city so all tracked cities appear together
+        display_rows = []
+        per_city_count: dict[str, int] = {}
+        for row in matched:
+            c = row["city"]
+            if per_city_count.get(c, 0) < 3:
+                display_rows.append(row)
+                per_city_count[c] = per_city_count.get(c, 0) + 1
+
+                
     return {
         "cities": cities,
         "summary": {
             "total_listings_parsed": len(listings),
             "matched_records": len(matched),
         },
-        "rows": matched[:limit],
+        "rows": display_rows,
     }
 
