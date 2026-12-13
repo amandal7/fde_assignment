@@ -28,11 +28,16 @@ def _normalize_tokens(text: str) -> set[str]:
     return {t for t in cleaned.split() if len(t) > 1}
 
 def _extract_price(card) -> float | None:
+    paise_el = card.find(attrs={"data-price-paise": True})
+    if paise_el and paise_el["data-price-paise"].isdigit():
+        return round(int(paise_el["data-price-paise"]) / 100.0, 2)
+
     el = card.find(class_="sellingPrice") or card.find(class_="amt") or card.find(class_="price")
     if not el:
         return None
     m = re.search(r"([\d,]+(?:\.\d+)?)", el.get_text())
     return float(m.group(1).replace(",", "")) if m else None
+
 
 @lru_cache(maxsize=1)
 def load_competitor_listings() -> list[dict]:
