@@ -7,6 +7,12 @@ from app.db import get_conn
 
 DEFAULT_SITE_DIR = "/Users/ankushmandal1407/Downloads/FDE_Assignment_Pack_Kestrel_v1.1/bazaarpulse_site"
 
+CITY_LABELS = {
+    "mumbai": "Mumbai",
+    "delhi": "Delhi NCR",
+    "bengaluru": "Bengaluru",
+    "chennai": "Chennai",
+}
 
 def get_site_dir() -> Path:
     env_dir = os.getenv("BAZAARPULSE_DIR")
@@ -16,60 +22,69 @@ def get_site_dir() -> Path:
         return Path("bazaarpulse_site")
     return Path(DEFAULT_SITE_DIR)
 
-
 def _normalize_tokens(text: str) -> set[str]:
-    cleaned = re.sub(r"\b(combo|pack|new|offer|fresh|classic|premium)\b", " ", text.lower())
+    cleaned = re.sub(r"\b(combo|pack|of|new|offer|fresh|classic|premium|family|best|before|6m|12m)\b", " ", text.lower())
     cleaned = re.sub(r"[^a-z0-9]+", " ", cleaned)
     return {t for t in cleaned.split() if len(t) > 1}
 
+def _extract_price(card) -> float | None:
+    el = card.find(class_="sellingPrice") or card.find(class_="amt") or card.find(class_="price")
+    if not el:
+        return None
+    m = re.search(r"([\d,]+(?:\.\d+)?)", el.get_text())
+    return float(m.group(1).replace(",", "")) if m else None
 
 @lru_cache(maxsize=1)
 def load_competitor_listings() -> list[dict]:
-    """Parse product/*.html respecting robots.txt (never reading /internal/ or /admin/)."""
+    """Parse city/**/*.html across all 4 cities while respecting robots.txt (no /internal/ or /admin/)."""
     site_dir = get_site_dir()
-    product_dir = site_dir / "product"
-    if not product_dir.exists():
+    city_root = site_dir / "city"
+    if not city_root.exists():
         return []
 
-    listings = []
-    for html_file in sorted(product_dir.glob("*.html")):
+    seen_ids: set[str] = set()
+    listings: list[dict] = []
+
+    for html_file in sorted(city_root.rglob("*.html")):
+        slug = html_file.relative_to(city_root).parts[0].lower()
+        city_name = CITY_LABELS.get(slug, slug.title())
+
         soup = BeautifulSoup(html_file.read_text(encoding="utf-8", errors="ignore"), "html.parser")
-        h2 = soup.find("h2")
-        price_el = soup.find("span", class_="price")
-        if not h2 or not price_el:
-            continue
+        for card in soup.find_all("div", class_="product-item"):
+            lid = card.get("data-listing-id", "")
+            if lid and lid in seen_ids:
+                continue
 
-        title = h2.get_text(strip=True)
-        price_match = re.search(r"([\d,.]+)", price_el.get_text())
-        if not price_match:
-            continue
-        shelf_price = float(price_match.group(1).replace(",", ""))
+            title_el = card.find("strong")
+            shelf_price = _extract_price(card)
+            if not title_el or shelf_price is None:
+                continue
 
-        muted_texts = [p.get_text(" ", strip=True) for p in soup.find_all("p", class_="muted")]
-        breadcrumb = muted_texts[0] if len(muted_texts) > 0 else ""
-        meta_line = muted_texts[1] if len(muted_texts) > 1 else ""
-        mrp_line = muted_texts[2] if len(muted_texts) > 2 else ""
+            title = title_el.get_text(strip=True)
+            muted_divs = [d.get_text(" ", strip=True) for d in card.find_all("div", class_="muted")]
+            meta_line = muted_divs[0] if len(muted_divs) > 0 else ""
+            stock_line = muted_divs[1] if len(muted_divs) > 1 else ""
 
-        parts = [p.strip() for p in breadcrumb.split("/")]
-        city = parts[1] if len(parts) > 1 else "Unknown"
-        category = parts[2] if len(parts) > 2 else "Unknown"
+            meta_parts = [p.strip() for p in meta_line.split("·")]
+            retailer = meta_parts[0] if len(meta_parts) > 0 else "Unknown"
+            category = meta_parts[2] if len(meta_parts) > 2 else "Unknown"
+            in_stock = "in stock" in stock_line.lower()
 
-        ret_match = re.search(r"Retailer:\s*([^·]+)", meta_line)
-        retailer = ret_match.group(1).strip() if ret_match else "Unknown"
-        in_stock = "out of stock" not in mrp_line.lower()
+            if lid:
+                seen_ids.add(lid)
 
-        listings.append({
-            "listing_id": html_file.stem,
-            "title": title,
-            "tokens": _normalize_tokens(title),
-            "city": city,
-            "category": category,
-            "retailer": retailer,
-            "shelf_price": shelf_price,
-            "in_stock": in_stock,
-        })
+            listings.append({
+                "listing_id": lid,
+                "title": title,
+                "tokens": _normalize_tokens(title),
+                "city": city_name,
+                "category": category,
+                "retailer": retailer,
+                "shelf_price": shelf_price,
+                "in_stock": in_stock,
+            })
+
     return listings
-
 
 def get_price_comparison(city: str | None = None, limit: int = 12) -> dict:
     listings = load_competitor_listings()
@@ -122,13 +137,23 @@ def get_price_comparison(city: str | None = None, limit: int = 12) -> dict:
 
     matched.sort(key=lambda x: x["gap_pct"], reverse=True)
     cities = sorted({x["city"] for x in listings})
-                
-    return {
-            "cities": cities,
-            "summary": {
-                "total_listings_parsed": len(listings),
-                "matched_records": len(matched),
-            },
-            "rows": matched[:limit],
-        }
 
+    if city:
+        display_rows = matched[:limit]
+    else:
+        display_rows = []
+        per_city: dict[str, int] = {}
+        for row in matched:
+            c = row["city"]
+            if per_city.get(c, 0) < 3:
+                display_rows.append(row)
+                per_city[c] = per_city.get(c, 0) + 1
+
+    return {
+        "cities": cities,
+        "summary": {
+            "total_listings_parsed": len(listings),
+            "matched_records": len(matched),
+        },
+        "rows": display_rows,
+    }
