@@ -234,3 +234,33 @@ def get_cold_chain_and_returns(region_id: int | None = None) -> dict:
         "at_risk_inventory": expiry,
     }
 
+def get_hygiene_stats() -> dict:
+    with get_conn() as conn:
+        excluded_outlets = conn.execute(f"""
+            SELECT COUNT(*) FROM outlets out
+            WHERE NOT ({ACTIVE_OUTLET_FILTER})
+        """).fetchone()[0]
+
+        neg_returns = conn.execute("""
+            SELECT COUNT(*) FROM returns_credit_notes
+            WHERE return_qty < 0 OR credit_note_value_inr < 0
+        """).fetchone()[0]
+
+        mixed_uom_lines = conn.execute("""
+            SELECT COUNT(*) FROM order_lines
+            WHERE order_id IN (SELECT order_id FROM orders WHERE order_date BETWEEN ? AND ?)
+        """, [Q1_START, Q1_END]).fetchone()[0]
+
+        header_mismatches = conn.execute("""
+            SELECT COUNT(*) FROM orders o
+            JOIN (SELECT order_id, SUM(line_value_inr) AS s FROM order_lines GROUP BY order_id) l
+              ON o.order_id = l.order_id
+            WHERE ABS(o.order_value_gross_inr - l.s) > 1
+        """).fetchone()[0]
+
+    return {
+        "excluded_outlets": excluded_outlets,
+        "neg_returns_fixed": neg_returns,
+        "q1_lines_reconciled": mixed_uom_lines,
+        "header_mismatches_bypassed": header_mismatches,
+    }

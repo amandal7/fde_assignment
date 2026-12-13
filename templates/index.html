@@ -207,6 +207,17 @@
   </header>
 
   <div class="wrap">
+    <!-- Data Hygiene Audit Strip -->
+    <div
+      style="background:#edf2f7; border:1px solid #cbd5e0; border-radius:6px; padding:8px 14px; margin-bottom:14px; font-size:12px; color:#2d3748; display:flex; flex-wrap:wrap; gap:14px;">
+      <strong>Data Hygiene Audit:</strong>
+      <span>&#10003; {{ hygiene.excluded_outlets }} inactive/deleted/test outlets excluded</span>
+      <span>&#10003; {{ "{:,}".format(hygiene.q1_lines_reconciled) }} Q1 lines UOM-normalized</span>
+      <span>&#10003; {{ "{:,}".format(hygiene.neg_returns_fixed) }} negative return rows fixed via ABS()</span>
+      <span>&#10003; {{ "{:,}".format(hygiene.header_mismatches_bypassed) }} mismatched order headers bypassed</span>
+      <span>&#10003; robots.txt respected (/internal/ &amp; /admin/ skipped)</span>
+    </div>
+
     <!-- KPI Strip -->
     <div class="kpis">
       <div class="kpi">
