@@ -1,6 +1,7 @@
 # Kestrel Provisions — Supply Chain Control Tower
 
-A lightweight, read-only operational control tower for Kestrel Provisions (FY27 Q1: April–June 2026), reconciling order line units, active outlets, cold chain excursions, return leakage, and competitor shelf pricing.
+A lightweight, read-only operational control tower for Kestrel Provisions (FY27 Q1: April–June 2026),
+reconciling order line units, active outlets, cold chain excursions, return leakage, and competitor shelf pricing across all 4 tracked cities.
 
 ## Prerequisites
 - Python 3.11+
@@ -10,7 +11,7 @@ A lightweight, read-only operational control tower for Kestrel Provisions (FY27 
 
 1. **Clone and set up environment:**
    ```bash
-   git clone https://github.com
+   git clone https://github.com/amandal7/fde_assignment.git
    cd fde_assignment
    python3 -m venv .venv
    source .venv/bin/activate
@@ -26,6 +27,8 @@ A lightweight, read-only operational control tower for Kestrel Provisions (FY27 
 3. **Run tests:**
    ```bash
    pytest -v
+   # Fallback if running outside the activated venv:
+   python3 -m pytest -v
    ```
 
 4. **Start the Control Tower:**
