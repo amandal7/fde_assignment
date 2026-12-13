@@ -71,10 +71,10 @@ def load_competitor_listings() -> list[dict]:
     return listings
 
 
-def get_price_comparison(city: str | None = None, limit: int = 15) -> dict:
+def get_price_comparison(city: str | None = None, limit: int = 12) -> dict:
     listings = load_competitor_listings()
     if not listings:
-        return {"matched_rows": [], "summary": {"total_listings": 0, "matched_skus": 0}}
+        return {"cities": [], "rows": [], "summary": {"total_listings_parsed": 0, "matched_records": 0}}
 
     with get_conn() as conn:
         skus = [dict(r) for r in conn.execute("""
@@ -96,7 +96,7 @@ def get_price_comparison(city: str | None = None, limit: int = 15) -> dict:
         best_sku = None
         best_score = 0.0
         for s, s_tokens in sku_index:
-            if not s_tokens:
+            if not s_tokens or s["category"].lower() != item["category"].lower():
                 continue
             overlap = len(item["tokens"] & s_tokens) / len(s_tokens)
             if overlap > best_score:
@@ -110,7 +110,7 @@ def get_price_comparison(city: str | None = None, limit: int = 15) -> dict:
                 "city": item["city"],
                 "category": best_sku["category"],
                 "sku_code": best_sku["sku_code"],
-                "kestrel_product": f"{best_sku['brand']} {best_sku['product_name']}",
+                "kestrel_product": best_sku["product_name"],
                 "competitor_title": item["title"],
                 "retailer": item["retailer"],
                 "kestrel_mrp": best_sku["mrp_inr"],
